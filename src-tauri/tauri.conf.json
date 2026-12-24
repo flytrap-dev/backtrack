@@ -1,0 +1,70 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Backtrack",
+  "version": "../package.json",
+  "identifier": "app.backtrack.desktop",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Backtrack",
+        "width": 1200,
+        "height": 760,
+        "minWidth": 940,
+        "minHeight": 600,
+        "decorations": false,
+        "center": true,
+        "backgroundColor": "#0e0f11",
+        "create": false
+      }
+    ],
+    "security": {
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      },
+      "csp": "default-src 'self'; img-src 'self' data: blob: asset: http://asset.localhost; media-src 'self' blob: asset: http://asset.localhost; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost asset: http://asset.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "publisher": "Backtrack",
+    "shortDescription": "Backtrack screen recorder",
+    "windows": {
+      "nsis": {
+        "template": "installer/setup.nsi",
+        "installMode": "perMachine",
+        "installerIcon": "icons/icon.ico",
+        "uninstallerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "uninstallerHeaderImage": "installer/header.bmp",
+        "languages": [
+          "English"
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDE1RTQ0NUNFNEJBMUFCMkQKUldRdHE2Rkx6a1hrRlNIbUlJa3oxR045QS9EdFprVWRxVWY0d1AvcDVJMldVYWpDaDUzbDBUaGwK",
+      "endpoints": [
+        "https://github.com/flytrap-dev/backtrack/releases/latest/download/latest.json"
+      ]
+    }
+  }
+}
