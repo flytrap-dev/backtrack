@@ -1,16 +1,21 @@
-use crate::capture::Res;
+use crate::capture::{now, Res};
 use crate::library::Export;
 use crate::App;
 use serde::Serialize;
+use std::fs::{File, OpenOptions};
+use std::io::Read;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 use windows::core::{w, HSTRING};
+use windows::Win32::Storage::FileSystem::FILE_SHARE_READ;
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
+const FOLDER_PREFIX: &str = "backtrack-update";
 const LARGEST_SHELL_ERROR: isize = 32;
 
 #[derive(Default)]
@@ -60,19 +65,38 @@ fn ensure_idle(app: &AppHandle) -> Res<()> {
     Ok(())
 }
 
-fn store_setup(version: &str, data: &[u8]) -> Res<PathBuf> {
-    let folder = std::env::temp_dir().join("backtrack-update");
-    let _ = std::fs::remove_dir_all(&folder);
-    let path = folder.join(format!("backtrack-{version}-setup.exe"));
-    std::fs::create_dir_all(&folder)
-        .and_then(|_| std::fs::write(&path, data))
-        .map_err(|error| format!("Could not save the update: {error}"))?;
-    Ok(path)
+struct Setup {
+    path: PathBuf,
+    _locked: File,
 }
 
-fn run_setup(path: &Path) -> Res<()> {
+fn remove_old_setups(temporary: &Path) {
+    for entry in std::fs::read_dir(temporary).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(FOLDER_PREFIX) {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn store_setup(temporary: &Path, version: &str, data: &[u8]) -> Res<Setup> {
+    let explain = |error: std::io::Error| format!("Could not save the update: {error}");
+    remove_old_setups(temporary);
+    let folder = temporary.join(format!("{FOLDER_PREFIX}{:x}-{:x}", std::process::id(), now()));
+    std::fs::create_dir(&folder).map_err(explain)?;
+    let path = folder.join(format!("backtrack-{version}-setup.exe"));
+    std::fs::write(&path, data).map_err(explain)?;
+    let mut locked = OpenOptions::new().read(true).share_mode(FILE_SHARE_READ.0).open(&path).map_err(explain)?;
+    let mut stored = Vec::with_capacity(data.len());
+    locked.read_to_end(&mut stored).map_err(explain)?;
+    if stored != data {
+        return Err("The update was changed on disk before it could run. Nothing was installed.".into());
+    }
+    Ok(Setup { path, _locked: locked })
+}
+
+fn run_setup(setup: &Setup) -> Res<()> {
     let result = unsafe {
-        ShellExecuteW(None, w!("open"), &HSTRING::from(path), w!("/P /R"), None, SW_SHOWNORMAL)
+        ShellExecuteW(None, w!("open"), &HSTRING::from(setup.path.as_path()), w!("/P /R"), None, SW_SHOWNORMAL)
     };
     if result.0 as isize <= LARGEST_SHELL_ERROR {
         return Err("Nothing was changed. Windows needs your permission to install the update.".into());
@@ -100,10 +124,33 @@ pub async fn install(app: AppHandle) -> Res<()> {
         let state = app.state::<App>();
         let _saving = state.saving();
         ensure_idle(&app)?;
-        run_setup(&store_setup(&update.version, &data)?)?;
+        run_setup(&store_setup(&std::env::temp_dir(), &update.version, &data)?)?;
         state.recorder().shut_down();
         app.exit(0);
         Ok(())
     };
     tauri::async_runtime::spawn_blocking(finish).await.map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stored_setup_cannot_be_swapped() {
+        let temporary = std::env::temp_dir().join(format!("backtrack-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&temporary).unwrap();
+        let first = store_setup(&temporary, "1.0.0", b"signed").unwrap();
+        assert_eq!(std::fs::read(&first.path).unwrap(), b"signed");
+        assert!(std::fs::write(&first.path, b"swapped").is_err());
+        assert!(std::fs::remove_file(&first.path).is_err());
+        assert!(std::fs::rename(&first.path, temporary.join("moved.exe")).is_err());
+        assert!(std::fs::rename(first.path.parent().unwrap(), temporary.join("moved")).is_err());
+        let old = first.path.clone();
+        drop(first);
+        let second = store_setup(&temporary, "1.0.1", b"newer").unwrap();
+        assert!(!old.exists() && second.path.exists());
+        drop(second);
+        std::fs::remove_dir_all(temporary).unwrap();
+    }
 }

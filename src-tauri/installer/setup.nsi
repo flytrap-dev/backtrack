@@ -552,16 +552,6 @@ Section Install
   ${AndIf} $PreviousDir != $INSTDIR
     !insertmacro RemoveInstall $PreviousDir
   ${EndIf}
-  !if "${INSTALLMODE}" == "perMachine"
-    ReadRegStr $R0 HKCU "${UNINSTKEY}" "UninstallString"
-    ${If} $R0 != ""
-      StrCpy $R0 $R0 -1 1
-      ${GetParent} $R0 $R0
-      ${If} $R0 != $INSTDIR
-        !insertmacro RemoveInstall $R0
-      ${EndIf}
-    ${EndIf}
-  !endif
 
   ClearErrors
   File "/oname=${APPEXE}" "${MAINBINARYSRCPATH}"
@@ -656,8 +646,8 @@ Section Uninstall
   !insertmacro DeleteAppUserModelId
   ${If} $WantCleanup = 1
     SetShellVarContext current
-    RMDir /r "$APPDATA\${BUNDLEID}"
-    RMDir /r "$LOCALAPPDATA\${BUNDLEID}"
+    StrCpy $0 'rd /s /q "$APPDATA\${BUNDLEID}" & rd /s /q "$LOCALAPPDATA\${BUNDLEID}"'
+    nsis_tauri_utils::RunAsUser "$SYSDIR\cmd.exe" '/d /c for /l %i in (1,1,20) do @if exist "$LOCALAPPDATA\${BUNDLEID}" ($0 & ping -n 2 127.0.0.1 >nul) else if exist "$APPDATA\${BUNDLEID}" ($0)'
   ${EndIf}
 SectionEnd
 
