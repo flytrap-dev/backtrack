@@ -37,3 +37,7 @@ npm version patch --no-git-tag-version
 git commit -am "Release"
 npm run release -- "What changed"
 ```
+
+## License
+
+[MIT](LICENSE)

@@ -1,6 +1,7 @@
 [package]
 name = "backtrack"
 edition = "2021"
+license = "MIT"
 description = "Lightweight screen recorder with instant clips"
 
 [lib]
