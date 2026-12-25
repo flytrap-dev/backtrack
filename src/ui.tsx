@@ -27,10 +27,11 @@ export function Segmented<T extends string | number>({ id, value, options, onCha
 }
 
 export function Slider({ label, value, min = 0, max = 100, step = 1, unit = "", onChange }: { label: string; value: number; min?: number; max?: number; step?: number; unit?: string; onChange: (value: number) => void }) {
-  const filled = ((value - min) / (max - min)) * 100;
+  const at = (amount: number) => ((amount - min) / Math.max(0.0001, max - min)) * 100;
+  const [low, high] = [at(Math.min(Math.max(min, 0), value)), at(Math.max(Math.max(min, 0), value))];
   return (
     <label className="slider">
-      <i style={{ width: `${filled}%` }} />
+      <i className={min < 0 && value < 0 ? "below" : ""} style={{ left: `${low}%`, width: `${high - low}%` }} />
       <span>{label}</span>
       <em>{Number(value.toFixed(2))}{unit}</em>
       <input type="range" aria-label={label} min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />

@@ -69,6 +69,21 @@ pub fn load_project(media: &Path) -> Option<String> {
     fs::read_to_string(project_file(media)).ok()
 }
 
+const EXTRAS: [&str; 14] = ["mp4", "webm", "mov", "m4v", "mp3", "wav", "m4a", "aac", "ogg", "flac", "png", "jpg", "jpeg", "webp"];
+
+pub fn project_files(text: &str) -> Vec<PathBuf> {
+    let project: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+    let used = ["segments", "pictures", "sounds"].iter().filter_map(|list| project[list].as_array()).flatten().map(|item| &item["path"]);
+    used.chain([&project["background"]["value"]])
+        .filter_map(|value| value.as_str())
+        .map(PathBuf::from)
+        .filter(|path| {
+            let known = path.extension().is_some_and(|kind| EXTRAS.contains(&kind.to_string_lossy().to_lowercase().as_str()));
+            path.is_absolute() && known && path.is_file()
+        })
+        .collect()
+}
+
 pub fn save_project(media: &Path, text: &str) -> Res<()> {
     let file = project_file(media);
     fs::create_dir_all(file.parent().unwrap_or(&file))
@@ -175,6 +190,22 @@ impl Export {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_only_existing_media_in_projects() {
+        let base = std::env::temp_dir().join(format!("backtrack-files-{}", std::process::id()));
+        fs::create_dir_all(&base).unwrap();
+        let [song, notes] = [base.join("song.mp3"), base.join("notes.txt")];
+        fs::write(&song, "x").unwrap();
+        fs::write(&notes, "x").unwrap();
+        let text = serde_json::json!({
+            "segments": [{ "path": "" }, { "path": base.join("gone.mp4") }],
+            "sounds": [{ "path": song }, { "path": "effect:pop" }, { "path": notes }],
+        });
+        assert_eq!(project_files(&text.to_string()), vec![song]);
+        assert!(project_files("not json").is_empty());
+        fs::remove_dir_all(base).unwrap();
+    }
 
     #[test]
     fn only_touches_media_inside_the_library() {

@@ -83,7 +83,7 @@ export function App() {
 
   useEffect(() => {
     const showMenu = async (event: MouseEvent) => {
-      if (event.target instanceof Element && event.target.closest("input, textarea")) return;
+      if (event.defaultPrevented || (event.target instanceof Element && event.target.closest("input, textarea"))) return;
       event.preventDefault();
       const menu = await Menu.new({
         items: [

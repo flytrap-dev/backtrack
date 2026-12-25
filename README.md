@@ -7,7 +7,11 @@ A lightweight screen recorder for Windows. It keeps the last moments of your scr
 - Instant clips, full recordings and screenshots, each with its own shortcut
 - Records a whole display or a single window, up to 120 fps
 - Computer audio and microphone
-- Built-in editor with trimming, cropping and export
+- Built-in timeline editor: cut, reorder and join clips, change speed, freeze frames
+- Text styles, fonts and animations, pictures, zooms, transitions and color looks
+- Motion blur that follows the movement in the footage and keeps the HUD sharp
+- Music, sound effects, fades, bass and treble
+- Right-click anything on the timeline for its tools
 - Lives in the tray
 
 Needs a graphics card with a hardware H.264 encoder.

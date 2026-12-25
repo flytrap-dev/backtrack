@@ -237,8 +237,12 @@ fn delete_item(app: State<App>, path: PathBuf) -> Res<()> {
 }
 
 #[tauri::command(async)]
-fn load_project(app: State<App>, path: PathBuf) -> Res<Option<String>> {
-    Ok(library::load_project(&media(&app, &path)?))
+fn load_project(handle: AppHandle, app: State<App>, path: PathBuf) -> Res<Option<String>> {
+    let text = library::load_project(&media(&app, &path)?);
+    for file in text.iter().flat_map(|text| library::project_files(text)) {
+        let _ = handle.asset_protocol_scope().allow_file(file);
+    }
+    Ok(text)
 }
 
 #[tauri::command(async)]
